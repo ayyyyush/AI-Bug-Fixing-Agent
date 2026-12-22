@@ -1,0 +1,13 @@
+# Superset of resume_version/requirements.txt. Two new dependencies over
+# that version: gitpython (Git Integration) and docker (the sandbox's
+# Docker SDK client) -- see README.md for why nothing else was added.
+fastapi
+uvicorn
+chromadb
+sentence-transformers
+google-genai
+groq
+pytest
+python-dotenv
+gitpython
+docker

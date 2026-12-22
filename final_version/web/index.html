@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repo Agent Live</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">&#9670;</span> Repo Agent <em>live pipeline</em></div>
+  <div class="chips" id="health"></div>
+  <div class="tokenmeter" id="tokenmeter" title="LLM tokens used in this run / budget">
+    <div class="tm-label"><span id="tm-text">tokens 0 / 40,000</span></div>
+    <div class="tm-bar"><div id="tm-fill"></div></div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <nav class="tabs" id="side-tabs">
+      <button data-tab="scenarios" class="active">Scenarios</button>
+      <button data-tab="custom">Custom issue</button>
+      <button data-tab="history">History</button>
+    </nav>
+    <section id="side-scenarios" class="side-pane"></section>
+    <section id="side-custom" class="side-pane hidden">
+      <label>Repository</label>
+      <select id="c-fixture"></select>
+      <button class="link" id="c-browse">Browse this repo's code</button>
+      <div class="or">or use your own repository (local path on the server)</div>
+      <input id="c-path" placeholder="C:\path\to\your\python\repo  (optional)">
+      <label>Describe the bug in your own words</label>
+      <textarea id="c-issue" rows="6" placeholder="e.g. Refunds over $100 are rejected even though the limit is $500."></textarea>
+      <div class="row">
+        <div><label>Max attempts</label><select id="c-iters"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></div>
+        <div><label>Token budget</label><select id="c-tokens"><option value="15000">15k</option><option value="25000">25k</option><option value="40000" selected>40k</option><option value="80000">80k</option></select></div>
+      </div>
+      <label>LLM provider</label>
+      <select id="c-provider"><option value="auto">auto (Gemini, then Groq)</option><option value="gemini">Gemini only</option><option value="groq">Groq only</option><option value="mock">offline mock (no tokens; catalog bugs only)</option></select>
+      <label>Target test (optional)</label>
+      <input id="c-targets" placeholder="test name(s) this issue is about, comma separated">
+      <label class="check"><input type="checkbox" id="c-inplace"> Apply the fix to my repository (instead of a copy)</label>
+      <button class="primary" id="c-run">Run pipeline</button>
+      <p class="hint">Your own repo is copied to a workspace first by default; nothing in the original changes unless you tick the box.</p>
+    </section>
+    <section id="side-history" class="side-pane hidden"></section>
+  </aside>
+
+  <main class="main">
+    <div id="welcome"></div>
+    <div id="run" class="hidden">
+      <div class="runhead" id="runhead"></div>
+      <div class="strip" id="strip"></div>
+      <div class="split">
+        <div class="timeline" id="timeline"></div>
+        <div class="inspector">
+          <nav class="tabs small" id="insp-tabs">
+            <button data-tab="live" class="active">Live code</button>
+            <button data-tab="diff">Diff</button>
+            <button data-tab="retrieval">Retrieval</button>
+            <button data-tab="tests">Tests</button>
+            <button data-tab="calls">LLM calls</button>
+            <button data-tab="events">Events</button>
+            <button data-tab="report">Report</button>
+          </nav>
+          <label class="follow"><input type="checkbox" id="follow" checked> follow live</label>
+          <div class="insp-body" id="insp-body"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal hidden" id="modal"><div class="modal-card">
+  <div class="modal-head"><strong id="modal-title">Code</strong><button class="link" id="modal-close">close</button></div>
+  <div class="modal-body"><ul id="modal-files"></ul><pre id="modal-code"></pre></div>
+</div></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

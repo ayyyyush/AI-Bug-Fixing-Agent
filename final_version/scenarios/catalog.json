@@ -1,0 +1,611 @@
+{
+  "fixtures": {
+    "shop_checkout": {
+      "title": "Shop checkout",
+      "blurb": "Flat e-commerce module: cart, discounts, inventory, checkout. 5 seeded bugs."
+    },
+    "library_lending": {
+      "title": "Library lending",
+      "blurb": "Book lending system, one bug per file. 3 seeded bugs."
+    },
+    "bank_pkg": {
+      "title": "Bank package",
+      "blurb": "Package layout with classes and a cross-file bug. Issue wording deliberately differs from code vocabulary. 5 seeded bugs."
+    },
+    "text_toolkit": {
+      "title": "Text toolkit",
+      "blurb": "String utilities: slugs, counting, durations, validators. 6 seeded bugs."
+    }
+  },
+  "scenarios": [
+    {
+      "id": "shop-empty-cart",
+      "fixture": "shop_checkout",
+      "title": "Empty cart crashes checkout",
+      "difficulty": "easy",
+      "tags": [
+        "exception",
+        "single-file"
+      ],
+      "issue_text": "Checking out with an empty cart crashes with a ZeroDivisionError instead of returning a zero total.",
+      "expected_targets": [
+        "test_checkout_empty_cart_does_not_crash"
+      ],
+      "answer_key": {
+        "file": "checkout.py",
+        "symbol": "calculate_average_item_price",
+        "explanation": "Division by len(cart) with no empty-cart guard."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "checkout.py",
+            "search": "    return total / len(cart)  # BUG: ZeroDivisionError when cart is empty",
+            "replace": "    if not cart:\n        return 0.0\n    return total / len(cart)"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "shop-top-discount",
+      "fixture": "shop_checkout",
+      "title": "Top discount tier never applies",
+      "difficulty": "medium",
+      "tags": [
+        "off-by-one",
+        "behavioral",
+        "retry-demo"
+      ],
+      "issue_text": "A customer who spends $150 only gets a 10% discount instead of the 20% top-tier discount they should qualify for.",
+      "expected_targets": [
+        "test_get_discount_rate_top_tier"
+      ],
+      "answer_key": {
+        "file": "discounts.py",
+        "symbol": "get_discount_rate",
+        "explanation": "range(len(TIERS) - 1) stops one tier early."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "discounts.py",
+            "search": "    for i in range(len(DISCOUNT_TIERS) - 1):  # BUG: off-by-one, skips the highest tier",
+            "replace": "    for i in range(len(DISCOUNT_TIERS)):"
+          }
+        ],
+        "wrong": {
+          "file": "discounts.py",
+          "search": "DISCOUNT_TIERS = [(10, 0.05), (50, 0.10), (100, 0.20)]  # (min_spend, discount_rate)",
+          "replace": "DISCOUNT_TIERS = [(10, 0.05), (50, 0.10), (80, 0.20)]  # (min_spend, discount_rate)"
+        },
+        "bad_search": null
+      }
+    },
+    {
+      "id": "shop-exact-stock",
+      "fixture": "shop_checkout",
+      "title": "Can't buy the last units",
+      "difficulty": "easy",
+      "tags": [
+        "operator",
+        "behavioral"
+      ],
+      "issue_text": "A customer trying to buy exactly the number of units left in stock gets told there isn't enough stock, even though there's exactly enough.",
+      "expected_targets": [
+        "test_has_sufficient_stock_exact_match"
+      ],
+      "answer_key": {
+        "file": "inventory.py",
+        "symbol": "has_sufficient_stock",
+        "explanation": "stock > quantity should be >=."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "inventory.py",
+            "search": "    return stock > quantity  # BUG: wrong comparison operator, should be >=",
+            "replace": "    return stock >= quantity"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "shop-seen-leak",
+      "fixture": "shop_checkout",
+      "title": "Product IDs leak between carts",
+      "difficulty": "medium",
+      "tags": [
+        "mutable-default",
+        "behavioral"
+      ],
+      "issue_text": "When building a fresh cart, it already shows product IDs left over from a completely different, earlier cart.",
+      "expected_targets": [
+        "test_add_item_seen_list_not_shared_across_carts"
+      ],
+      "answer_key": {
+        "file": "cart.py",
+        "symbol": "add_item",
+        "explanation": "Mutable default argument seen=[] is shared across calls."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "cart.py",
+            "search": "def add_item(cart, product_id, quantity=1, seen=[]):  # BUG: mutable default argument\n    if product_id not in seen:",
+            "replace": "def add_item(cart, product_id, quantity=1, seen=None):\n    if seen is None:\n        seen = []\n    if product_id not in seen:"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "shop-missing-sku",
+      "fixture": "shop_checkout",
+      "title": "Unknown product lookup crashes",
+      "difficulty": "easy",
+      "tags": [
+        "exception",
+        "KeyError"
+      ],
+      "issue_text": "Looking up the stock level for a product that isn't in inventory crashes with a KeyError instead of reporting 0 in stock.",
+      "expected_targets": [
+        "test_get_stock_level_missing_product_returns_zero"
+      ],
+      "answer_key": {
+        "file": "inventory.py",
+        "symbol": "get_stock_level",
+        "explanation": "Direct dict indexing; should use .get(key, 0)."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "inventory.py",
+            "search": "    return inventory[product_id]  # BUG: KeyError when product_id is missing",
+            "replace": "    return inventory.get(product_id, 0)"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "lib-fines",
+      "fixture": "library_lending",
+      "title": "Members with fines can still borrow",
+      "difficulty": "medium",
+      "tags": [
+        "boolean-logic",
+        "behavioral"
+      ],
+      "issue_text": "An active member who still owes fines is allowed to borrow another book, even though members with unpaid fines shouldn't be able to.",
+      "expected_targets": [
+        "test_can_borrow_denies_active_member_with_unpaid_fines"
+      ],
+      "answer_key": {
+        "file": "members.py",
+        "symbol": "can_borrow",
+        "explanation": "`or` should be `and`."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "members.py",
+            "search": "    return member[\"active\"] or member[\"fines_owed\"] == 0  # BUG: wrong boolean operator, should be 'and'",
+            "replace": "    return member[\"active\"] and member[\"fines_owed\"] == 0"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "lib-no-history",
+      "fixture": "library_lending",
+      "title": "Lookup crashes for new members",
+      "difficulty": "easy",
+      "tags": [
+        "exception",
+        "IndexError"
+      ],
+      "issue_text": "Looking up a member's most recent loan crashes with an IndexError when that member has never borrowed anything, instead of returning nothing.",
+      "expected_targets": [
+        "test_most_recent_loan_no_history_returns_none"
+      ],
+      "answer_key": {
+        "file": "lending.py",
+        "symbol": "most_recent_loan",
+        "explanation": "loan_log[-1] on an empty list."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "lending.py",
+            "search": "    return loan_log[-1]  # BUG: IndexError when loan_log is empty",
+            "replace": "    if not loan_log:\n        return None\n    return loan_log[-1]"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "lib-avg-loan",
+      "fixture": "library_lending",
+      "title": "Average loan length rounded down",
+      "difficulty": "easy",
+      "tags": [
+        "arithmetic",
+        "behavioral"
+      ],
+      "issue_text": "The average loan length is being rounded down to a whole number of days instead of showing the real average, like 3.5 days.",
+      "expected_targets": [
+        "test_average_loan_length_basic"
+      ],
+      "answer_key": {
+        "file": "loan_stats.py",
+        "symbol": "average_loan_length",
+        "explanation": "// should be /."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "loan_stats.py",
+            "search": "    return total // len(loan_days)  # BUG: integer division truncates the average",
+            "replace": "    return total / len(loan_days)"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "bank-negative-format",
+      "fixture": "bank_pkg",
+      "title": "Negative balance looks wrong",
+      "difficulty": "easy",
+      "tags": [
+        "formatting",
+        "vocabulary-gap"
+      ],
+      "issue_text": "Negative balances show up as $-5.00 on the dashboard, which looks wrong.",
+      "expected_targets": [
+        "test_format_money_negative_shows_sign_before_dollar"
+      ],
+      "answer_key": {
+        "file": "bank/money.py",
+        "symbol": "format_money",
+        "explanation": "Sign must precede the dollar sign: -$5.00."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "bank/money.py",
+            "search": "    return f\"${cents / 100:.2f}\"",
+            "replace": "    sign = \"-\" if cents < 0 else \"\"\n    return f\"{sign}${abs(cents) / 100:.2f}\""
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "bank-split-bill",
+      "fixture": "bank_pkg",
+      "title": "Split bill loses cents",
+      "difficulty": "medium",
+      "tags": [
+        "arithmetic",
+        "vocabulary-gap"
+      ],
+      "issue_text": "When we split a $1.00 bill between 3 people the three amounts only add up to 99 cents.",
+      "expected_targets": [
+        "test_split_evenly_keeps_every_cent"
+      ],
+      "answer_key": {
+        "file": "bank/money.py",
+        "symbol": "split_evenly",
+        "explanation": "Floor division drops the remainder; distribute it one cent at a time."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "bank/money.py",
+            "search": "    share = total_cents // parts\n    return [share] * parts",
+            "replace": "    share, remainder = divmod(total_cents, parts)\n    return [share + (1 if i < remainder else 0) for i in range(parts)]"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "bank-overdraft",
+      "fixture": "bank_pkg",
+      "title": "Agreed overdraft is ignored",
+      "difficulty": "hard",
+      "tags": [
+        "class-method",
+        "vocabulary-gap",
+        "retry-demo"
+      ],
+      "issue_text": "A customer with an agreed overdraft is refused when spending past zero even though they still have room in their limit.",
+      "expected_targets": [
+        "test_withdraw_may_use_agreed_overdraft"
+      ],
+      "answer_key": {
+        "file": "bank/accounts.py",
+        "symbol": "Account.withdraw",
+        "explanation": "The limit check ignores overdraft_limit_cents."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "bank/accounts.py",
+            "search": "        if cents > self.balance_cents:",
+            "replace": "        if cents > self.balance_cents + self.overdraft_limit_cents:"
+          }
+        ],
+        "wrong": {
+          "file": "bank/accounts.py",
+          "search": "        if cents > self.balance_cents:",
+          "replace": "        if cents > self.balance_cents + 1000:"
+        },
+        "bad_search": null
+      }
+    },
+    {
+      "id": "bank-interest-rounding",
+      "fixture": "bank_pkg",
+      "title": "Interest is always a bit short",
+      "difficulty": "medium",
+      "tags": [
+        "rounding",
+        "vocabulary-gap"
+      ],
+      "issue_text": "Monthly interest credited to savers is always slightly lower than the rate sheet says; fractions of a cent are getting thrown away instead of rounded.",
+      "expected_targets": [
+        "test_interest_is_rounded_to_nearest_cent"
+      ],
+      "answer_key": {
+        "file": "bank/accounts.py",
+        "symbol": "Account.apply_interest",
+        "explanation": "int() truncates; should round to nearest cent."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "bank/accounts.py",
+            "search": "        interest = int(self.balance_cents * rate_percent / 100)",
+            "replace": "        interest = int(round(self.balance_cents * rate_percent / 100))"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "bank-statement-last-day",
+      "fixture": "bank_pkg",
+      "title": "Month-end balance misses the last day",
+      "difficulty": "hard",
+      "tags": [
+        "cross-file",
+        "vocabulary-gap"
+      ],
+      "issue_text": "The month-end statement closing balance misses everything that happened on the last day of the month.",
+      "expected_targets": [
+        "test_statement_closing_balance_counts_last_day",
+        "test_balance_includes_entries_on_the_same_day"
+      ],
+      "answer_key": {
+        "file": "bank/ledger.py",
+        "symbol": "balance_at",
+        "explanation": "The root cause is two files away from the statement: balance_at uses < instead of <=."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "bank/ledger.py",
+            "search": "    return sum(e[\"cents\"] for e in entries if e[\"date\"] < date)",
+            "replace": "    return sum(e[\"cents\"] for e in entries if e[\"date\"] <= date)"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-slug-dashes",
+      "fixture": "text_toolkit",
+      "title": "Double dashes in blog URLs",
+      "difficulty": "easy",
+      "tags": [
+        "regex",
+        "retry-demo"
+      ],
+      "issue_text": "Blog post URLs come out with double dashes in them -- 'Hello,  World!!' should be hello-world, not hello--world.",
+      "expected_targets": [
+        "test_slugify_collapses_separator_runs"
+      ],
+      "answer_key": {
+        "file": "textkit/slug.py",
+        "symbol": "slugify",
+        "explanation": "Regex must collapse runs of separators: [^a-z0-9]+."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/slug.py",
+            "search": "    slug = re.sub(r\"[^a-z0-9]\", \"-\", text.lower())",
+            "replace": "    slug = re.sub(r\"[^a-z0-9]+\", \"-\", text.lower())"
+          }
+        ],
+        "wrong": {
+          "file": "textkit/slug.py",
+          "search": "    slug = re.sub(r\"[^a-z0-9]\", \"-\", text.lower())",
+          "replace": "    slug = re.sub(r\"[^a-z0-9]\", \"-\", text.lower()).replace(\"--\", \"-\")"
+        },
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-truncate-length",
+      "fixture": "text_toolkit",
+      "title": "Previews overflow their limit",
+      "difficulty": "medium",
+      "tags": [
+        "off-by-one",
+        "behavioral"
+      ],
+      "issue_text": "Preview snippets are sometimes longer than the max length we pass in -- the ellipsis seems to be added on top.",
+      "expected_targets": [
+        "test_truncate_result_never_exceeds_limit"
+      ],
+      "answer_key": {
+        "file": "textkit/truncate.py",
+        "symbol": "truncate",
+        "explanation": "Reserve room for the suffix."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/truncate.py",
+            "search": "    return text[:limit] + suffix",
+            "replace": "    return text[: max(0, limit - len(suffix))] + suffix"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-word-count",
+      "fixture": "text_toolkit",
+      "title": "Word counter inflated by spaces",
+      "difficulty": "easy",
+      "tags": [
+        "split",
+        "behavioral"
+      ],
+      "issue_text": "The word counter reports too many words when the text has double spaces, e.g. 'the  quick   brown fox' shows as 7.",
+      "expected_targets": [
+        "test_word_count_ignores_extra_spaces"
+      ],
+      "answer_key": {
+        "file": "textkit/counting.py",
+        "symbol": "word_count",
+        "explanation": "split(' ') yields empty strings; use split()."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/counting.py",
+            "search": "    return len(text.split(\" \"))",
+            "replace": "    return len(text.split())"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-common-words-case",
+      "fixture": "text_toolkit",
+      "title": "Word frequency splits 'The' and 'the'",
+      "difficulty": "medium",
+      "tags": [
+        "case",
+        "behavioral"
+      ],
+      "issue_text": "In the word frequency report 'The', 'the' and 'THE' are listed as separate words instead of one.",
+      "expected_targets": [
+        "test_most_common_words_is_case_insensitive"
+      ],
+      "answer_key": {
+        "file": "textkit/counting.py",
+        "symbol": "most_common_words",
+        "explanation": "Lowercase before counting."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/counting.py",
+            "search": "    counts = Counter(text.split())",
+            "replace": "    counts = Counter(w.lower() for w in text.split())"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-duration-combined",
+      "fixture": "text_toolkit",
+      "title": "1h30m timer shows 1 hour",
+      "difficulty": "medium",
+      "tags": [
+        "regex",
+        "behavioral"
+      ],
+      "issue_text": "A countdown set to 1h30m only runs for one hour; the minutes part is ignored.",
+      "expected_targets": [
+        "test_parse_combined_units"
+      ],
+      "answer_key": {
+        "file": "textkit/durations.py",
+        "symbol": "parse_duration",
+        "explanation": "re.match only parses the first unit; use findall and sum."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/durations.py",
+            "search": "    match = re.match(r\"(\\d+)([hms])\", text)\n    if not match:\n        raise ValueError(f\"bad duration: {text!r}\")\n    return int(match.group(1)) * UNIT_SECONDS[match.group(2)]",
+            "replace": "    parts = re.findall(r\"(\\d+)([hms])\", text)\n    if not parts:\n        raise ValueError(f\"bad duration: {text!r}\")\n    return sum(int(n) * UNIT_SECONDS[u] for n, u in parts)"
+          }
+        ],
+        "wrong": null,
+        "bad_search": null
+      }
+    },
+    {
+      "id": "text-palindrome",
+      "fixture": "text_toolkit",
+      "title": "Palindrome check is case-sensitive",
+      "difficulty": "medium",
+      "tags": [
+        "case",
+        "format-error-demo"
+      ],
+      "issue_text": "Our palindrome checker rejects famous phrases like 'A man, a plan, a canal: Panama' even though punctuation and capitals should be ignored.",
+      "expected_targets": [
+        "test_phrase_palindrome_ignores_case_and_punctuation"
+      ],
+      "answer_key": {
+        "file": "textkit/validators.py",
+        "symbol": "is_palindrome",
+        "explanation": "Letters are compared without lowercasing."
+      },
+      "mock": {
+        "edits": [
+          {
+            "file": "textkit/validators.py",
+            "search": "    cleaned = [ch for ch in text if ch.isalnum()]",
+            "replace": "    cleaned = [ch.lower() for ch in text if ch.isalnum()]"
+          }
+        ],
+        "wrong": null,
+        "bad_search": {
+          "file": "textkit/validators.py",
+          "search": "    cleaned = [ch for ch in text if ch.isalpha()]",
+          "replace": "    cleaned = [ch.lower() for ch in text if ch.isalnum()]"
+        }
+      }
+    }
+  ]
+}

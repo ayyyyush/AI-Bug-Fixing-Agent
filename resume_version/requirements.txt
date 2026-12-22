@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+chromadb
+sentence-transformers
+google-genai
+groq
+pytest
+python-dotenv
